@@ -5,6 +5,7 @@ using SoulLink.SoulLinkCode.Campfires;
 using SoulLink.SoulLinkCode.Cards;
 using SoulLink.SoulLinkCode.Events;
 using SoulLink.SoulLinkCode.Linking;
+using SoulLink.SoulLinkCode.Lobby;
 using SoulLink.SoulLinkCode.Rewards;
 using SoulLink.SoulLinkCode.Shops;
 
@@ -29,6 +30,7 @@ internal static class RunLifecyclePatches
     private static void StopSession()
     {
         SoulLinkSession.Stop();
+        SoulLinkMode.RunEnded();
         ResetScreens();
     }
 

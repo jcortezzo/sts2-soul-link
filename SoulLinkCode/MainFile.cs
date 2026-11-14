@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Modding;
 using SoulLink.SoulLinkCode.Campfires;
 using SoulLink.SoulLinkCode.Cards;
 using SoulLink.SoulLinkCode.Events;
+using SoulLink.SoulLinkCode.Lobby;
 using SoulLink.SoulLinkCode.Rewards;
 using SoulLink.SoulLinkCode.Shops;
 using SoulLink.SoulLinkCode.Ui;
@@ -21,7 +22,10 @@ public partial class MainFile : Node
 
     public static void Initialize()
     {
-        ModConfigRegistry.Register(ModId, new SoulLinkConfig());
+        var config = new SoulLinkConfig();
+        ModConfigRegistry.Register(ModId, config);
+        config.ConfigChanged += (_, _) => Guard.Run("send the Soul Link setting", SoulLinkMode.SettingsChanged);
+        SoulLinkMode.Changed += LobbyToggle.Refresh;
         CardLinksSync.Initialize();
         SoulLinkSession.StateChanged += Views.RefreshAll;
         SoulLinkSession.StateChanged += CardRewardExecutor.Schedule;

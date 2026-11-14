@@ -17,12 +17,29 @@ The host picks these before the run starts, and everyone plays under the same se
 
 | Setting | Options | Default | What it controls |
 | --- | --- | --- | --- |
+| Soul Link | On, Off | On | Whether the run is linked at all. Off plays a normal co-op run |
 | Card matching | Deck index, Linked cards | Deck index | Which of your cards counts as "the same card" for upgrades, removals and other deck choices |
 | Mode | Nice, Mean | Nice | What happens when a linked choice isn't possible for everyone |
 | Shared death | Off, On | Off | Whether any player's death ends the run |
 | Who decides | Everyone agrees, First click | Everyone agrees | Whether a choice waits until everyone who can make it has clicked it, or the first click makes it for everyone |
 
 The card matching and mode defaults are proposals; see Proposed defaults and open items.
+
+### Turning Soul Link on or off for a run
+
+Every co-op lobby has a Soul Link toggle left of the Embark button: standard, Blitz, Dread, daily and custom runs, and
+loading a saved co-op run. Single-player screens don't have one.
+
+- **The host decides.** Clicking the toggle flips Soul Link for the host's runs, the same setting as in the mod config
+  menu, and it's saved for next time. Teammates see the host's choice on their own toggle and hear it change, but
+  can't change it; hovering the toggle says so.
+- **On:** Necrobinder-pink flames burn around the Embark button. Turning it on lights them with a burst of fire and a
+  whoosh; turning it off puts them out in a puff of smoke.
+- **When it counts:** the run uses whatever the toggle shows when it starts. The host tells everyone again as the run
+  starts, so a teammate who missed the lobby's word still follows the host. A teammate who never hears from the host,
+  as with a host on an older version, plays linked, as before.
+- **The toggle hides with the Embark button,** as after clicking Embark; the host unreadies to change it. A teammate
+  who's ready still hears the host change it.
 
 ## How a linked decision resolves
 

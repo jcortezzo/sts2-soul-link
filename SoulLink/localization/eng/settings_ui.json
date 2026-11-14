@@ -1,4 +1,6 @@
 {
+  "SOULLINK-ENABLED.title": "Soul Link",
+  "SOULLINK-ENABLED.hover.desc": "Links everyone's choices in co-op runs you host. You can also flip it with the toggle next to the Embark button, which everyone in the lobby sees. The host's setting applies to everyone.",
   "SOULLINK-RULES.title": "Rules",
   "SOULLINK-DECK_CARD_MATCHING.title": "Card Matching",
   "SOULLINK-DECK_CARD_MATCHING.hover.desc": "Which of your cards counts as the same card for upgrades, removals and other deck choices: the card at the same position, or the card linked to theirs. The host's setting applies to everyone.",

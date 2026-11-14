@@ -44,6 +44,16 @@ internal static class PeekTips
         return (IHoverTip)tip;
     }
 
+    /// <summary>A plain text tip with a heading, about the mod itself rather than a teammate.</summary>
+    public static IHoverTip Note(string title, string description)
+    {
+        object tip = default(HoverTip);
+        TitleProperty.SetValue(tip, title);
+        DescriptionProperty.SetValue(tip, description);
+        IdProperty.SetValue(tip, $"{IdPrefix}note.{++_made}");
+        return (IHoverTip)tip;
+    }
+
     /// <summary>
     /// One of the game's text tips, like a relic's, retitled with the teammate's name, with an optional line added.
     /// Card tips are returned as they are.

@@ -3,6 +3,7 @@ using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Platform;
 using SoulLink.Core;
 using SoulLink.Core.Sync;
+using SoulLink.SoulLinkCode.Lobby;
 using SoulLink.SoulLinkCode.Net;
 
 namespace SoulLink.SoulLinkCode;
@@ -95,7 +96,10 @@ internal sealed class SoulLinkSession
         return "Teammate";
     }
 
-    /// <summary>Starts a session for a new or loaded run. Single-player runs have no session.</summary>
+    /// <summary>
+    /// Starts a session for a new or loaded run, unless the host turned Soul Link off in the lobby. Single-player runs
+    /// have no session.
+    /// </summary>
     public static void Start(INetGameService net)
     {
         ArgumentNullException.ThrowIfNull(net);
@@ -106,7 +110,25 @@ internal sealed class SoulLinkSession
             return;
         }
 
-        var session = new SoulLinkSession(net, IsHostService(net));
+        var isHost = IsHostService(net);
+        if (isHost)
+        {
+            SoulLinkMode.HostStarting(net, SoulLinkConfig.Enabled);
+        }
+        else
+        {
+            SoulLinkMode.ClientStarting(net);
+        }
+
+        // Messages that came early stay queued, in case the host's word turns out to be on after all and a session
+        // starts late; a host with Soul Link off sends none.
+        if (!LinkSwitch.ShouldLink(isHost ? SoulLinkConfig.Enabled : SoulLinkMode.HostChoice))
+        {
+            MainFile.Logger.Info(isHost ? "Soul Link is off for this run." : "The host has Soul Link off for this run.");
+            return;
+        }
+
+        var session = new SoulLinkSession(net, isHost);
         Current = session;
         MainFile.Logger.Info($"Soul Link session started as {(session.IsHost ? "host" : "client")} ({net.Type}).");
 

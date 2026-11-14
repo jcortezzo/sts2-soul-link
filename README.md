@@ -20,7 +20,9 @@ The full rules, settings and worked examples are in [docs/rules.md](docs/rules.m
 - **Card matching:** your "same card" is the card at the same position on your card screen by default, or the card linked to theirs (gained from the same choice).
 - **Shared death:** optional. When on, any player's death ends the run.
 
-The host picks these in BaseLib's mod config menu, and everyone in the run plays under the host's settings.
+The host picks these in BaseLib's mod config menu, and everyone in the run plays under the host's settings. To play a
+run without Soul Link, the host clicks the Soul Link toggle left of the lobby's Embark button: pink flames around the
+button mean it's on.
 
 ## Repository layout
 
@@ -31,6 +33,7 @@ tests in two folders beside it.
 SoulLink.csproj, SoulLink.json   the mod project and its manifest
 SoulLink/                        mod image and config text, packed into SoulLink.pck on build
 SoulLinkCode/                    config, network messages, run session, and the patches for each linked screen
+  Lobby/                         the host's Soul Link on/off choice and the lobby screens' toggle
 SoulLink.Core/                   rules engine with no game references; compiled into SoulLink.dll
   Decisions/                     linked decisions: votes or first click, nice and mean modes
   Cards/                         link groups, starter pairing, linked cards and deck index matching
