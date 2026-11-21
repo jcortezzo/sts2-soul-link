@@ -9,6 +9,7 @@ using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using MegaCrit.Sts2.Core.Nodes.GodotExtensions;
 using MegaCrit.Sts2.Core.Nodes.Screens.CardSelection;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
+using MegaCrit.Sts2.addons.mega_text;
 using SoulLink.Core;
 using SoulLink.Core.Cards;
 using SoulLink.Core.Decisions;
@@ -56,6 +57,12 @@ internal static class DeckChoices
 
     /// <summary>Each screen type's field holding the cards the player has selected so far.</summary>
     private static readonly Dictionary<Type, FieldInfo?> SelectedFields = new();
+
+    /// <summary>Each screen type's field holding its prompt, the line of text under the cards.</summary>
+    private static readonly Dictionary<Type, FieldInfo?> PromptFields = new();
+
+    /// <summary>The prompt's own text while it says what a pick is waiting for.</summary>
+    private const string PromptMeta = "soul_link_prompt";
 
     private static ChoiceContext? _context;
     private static OpenScreen? _open;
@@ -285,10 +292,14 @@ internal static class DeckChoices
         }
 
         _open = null;
+        SetStatus(screen, null);
         Leave(open);
     }
 
-    /// <summary>Shows who picked which card, and dims cards the local player can't pick.</summary>
+    /// <summary>
+    /// Shows who picked which card, dims cards the local player can't pick, and says in the prompt what a confirmed
+    /// pick is waiting for.
+    /// </summary>
     public static void Refresh()
     {
         if (_open is not { } open || !GodotObject.IsInstanceValid(open.Screen) || OptionLinks.Session is not { } session)
@@ -337,6 +348,77 @@ internal static class DeckChoices
 
             VoteIcons.Show(holder, VoteIcons.BoundsOf(holder, holder.Hitbox), backers, relativeHeight: VoteIcons.OnCards, tentative: tentative);
         }
+
+        SetStatus(open.Screen, StatusOf(open, decision, session));
+    }
+
+    /// <summary>
+    /// What the local player's confirmed pick is waiting for: teammates in the same action whose screens haven't opened,
+    /// with the seconds it still waits for them, or teammates on the screen who haven't picked. Null if neither.
+    /// </summary>
+    private static string? StatusOf(OpenScreen open, LinkedPick? decision, SoulLinkSession session)
+    {
+        var me = session.Me;
+        List<string> catchingUp = [];
+        var secondsLeft = 0;
+        if (open.Held is { } held)
+        {
+            var joined = decision?.Participants ?? [];
+            catchingUp = open.SameChoice().Where(player => player != me && !joined.Contains(player)).Select(session.NameOf).ToList();
+            var waited = Time.GetTicksMsec() - held.Since;
+            secondsLeft = waited >= HoldLimitMsec ? 0 : (int)((HoldLimitMsec - waited + 999) / 1000);
+        }
+
+        var confirmed = open.Held is not null || open.Sending is not null || open.Sent is not null;
+        List<string> notPicked = confirmed && decision is { CommittedCards: null }
+            ? decision.NotPicked(me).Select(session.NameOf).ToList()
+            : [];
+        return PickWait.Text(catchingUp, secondsLeft, notPicked);
+    }
+
+    /// <summary>
+    /// Puts a status in place of the screen's prompt, in the game's own text under the cards, or the prompt back for
+    /// null. Screens without a prompt show only the portraits.
+    /// </summary>
+    private static void SetStatus(NCardGridSelectionScreen screen, string? status)
+    {
+        if (!GodotObject.IsInstanceValid(screen) || PromptOf(screen) is not { } prompt || !GodotObject.IsInstanceValid(prompt))
+        {
+            return;
+        }
+
+        if (status is null)
+        {
+            if (prompt.HasMeta(PromptMeta))
+            {
+                prompt.Text = prompt.GetMeta(PromptMeta).AsString();
+                prompt.RemoveMeta(PromptMeta);
+            }
+
+            return;
+        }
+
+        if (!prompt.HasMeta(PromptMeta))
+        {
+            prompt.SetMeta(PromptMeta, prompt.Text);
+        }
+
+        if (prompt.Text != status)
+        {
+            prompt.Text = status;
+        }
+    }
+
+    private static MegaRichTextLabel? PromptOf(NCardGridSelectionScreen screen)
+    {
+        var type = screen.GetType();
+        if (!PromptFields.TryGetValue(type, out var field))
+        {
+            field = AccessTools.Field(type, "_infoLabel");
+            PromptFields[type] = field;
+        }
+
+        return field?.GetValue(screen) as MegaRichTextLabel;
     }
 
     /// <summary>
@@ -606,6 +688,7 @@ internal static class DeckChoices
             return;
         }
 
+        SetStatus(screen, null);
         CompletionField(screen)?.TrySetResult(cards);
         if (ReferenceEquals(KeepOpen, screen))
         {
@@ -705,6 +788,15 @@ internal static class DeckChoices
                 return null;
             }
         }
+
+        /// <summary>Teammates in the pick who haven't confirmed a pick of their own.</summary>
+        public IReadOnlyList<PlayerId> NotPicked(PlayerId me) =>
+            Participants.Where(player => player != me && !HasPicked(player)).ToList();
+
+        private bool HasPicked(PlayerId player) =>
+            Cards is not null
+                ? Cards.VoteOf(player) is not null || Cards.CommitOf(player) is not null
+                : Slots is not null && (Slots.VoteOf(player) is not null || Slots.CommitOf(player) is not null);
 
         public IEnumerable<CardView> Views
         {
