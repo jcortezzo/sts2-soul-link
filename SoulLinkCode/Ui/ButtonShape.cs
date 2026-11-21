@@ -162,26 +162,10 @@ internal static class ButtonShape
         (int, int, byte[])? read = null;
         try
         {
-            if (texture.GetImage() is { } image && !image.IsEmpty())
+            if (PixelsOf(texture) is { } image)
             {
-                if (image.IsCompressed())
-                {
-                    image.Decompress();
-                }
-
-                if (image.IsCompressed())
-                {
-                    throw new InvalidOperationException($"its {image.GetFormat()} format can't be decompressed");
-                }
-
-                if (image.HasMipmaps())
-                {
-                    image.ClearMipmaps();
-                }
-
-                image.Convert(Image.Format.Rgba8);
                 var data = image.GetData();
-                var alpha = new byte[data.Length / 4];
+                var alpha = new byte[image.GetWidth() * image.GetHeight()];
                 for (var i = 0; i < alpha.Length; i++)
                 {
                     alpha[i] = data[(i * 4) + 3];
@@ -197,6 +181,110 @@ internal static class ButtonShape
 
         Alphas[id] = read;
         return read;
+    }
+
+    /// <summary>
+    /// A texture's pixels as plain RGBA, or null if it has none. The game's button art is a piece of a compressed
+    /// sheet, which the engine can't cut out itself, so an atlas texture's piece is cut here: only the compressed blocks
+    /// under it are decompressed, not the whole sheet, and the margins its sheet trimmed off are put back.
+    /// </summary>
+    private static Image? PixelsOf(Texture2D texture)
+    {
+        if (texture is not AtlasTexture piece)
+        {
+            return Plain(texture.GetImage()?.Duplicate() as Image);
+        }
+
+        if (piece.Atlas is not { } atlas || (atlas is AtlasTexture inner ? PixelsOf(inner) : atlas.GetImage()) is not { } sheet
+            || sheet.IsEmpty())
+        {
+            return null;
+        }
+
+        var size = sheet.GetSize();
+        var region = piece.Region;
+        var left = Math.Max(0, (int)MathF.Round(region.Position.X));
+        var top = Math.Max(0, (int)MathF.Round(region.Position.Y));
+        var right = Math.Min(size.X, region.Size.X > 0 ? (int)MathF.Round(region.End.X) : size.X);
+        var bottom = Math.Min(size.Y, region.Size.Y > 0 ? (int)MathF.Round(region.End.Y) : size.Y);
+        if (right <= left || bottom <= top || Cut(sheet, new Rect2I(left, top, right - left, bottom - top)) is not { } part)
+        {
+            return null;
+        }
+
+        var margin = piece.Margin;
+        var extra = new Vector2I(Math.Max(0, (int)MathF.Round(margin.Size.X)), Math.Max(0, (int)MathF.Round(margin.Size.Y)));
+        if (extra == Vector2I.Zero)
+        {
+            return part;
+        }
+
+        var whole = Image.CreateEmpty(part.GetWidth() + extra.X, part.GetHeight() + extra.Y, false, Image.Format.Rgba8);
+        whole.BlitRect(part, new Rect2I(Vector2I.Zero, part.GetSize()), new Vector2I((int)MathF.Round(margin.Position.X), (int)MathF.Round(margin.Position.Y)));
+        return whole;
+    }
+
+    /// <summary>A piece of a sheet as plain RGBA. A block-compressed sheet is cut block by block before it's decompressed.</summary>
+    private static Image? Cut(Image sheet, Rect2I piece)
+    {
+        if (!sheet.IsCompressed())
+        {
+            return Plain(sheet.GetRegion(piece));
+        }
+
+        if (BlockBytes(sheet.GetFormat()) is not { } blockBytes)
+        {
+            return Plain(sheet.Duplicate() as Image)?.GetRegion(piece);
+        }
+
+        var cut = BlockCrop.Take(
+            sheet.GetData(), sheet.GetWidth(), sheet.GetHeight(), 4, blockBytes, piece.Position.X, piece.Position.Y, piece.Size.X, piece.Size.Y);
+        return Plain(Image.CreateFromData(cut.Width, cut.Height, false, sheet.GetFormat(), cut.Data))
+            ?.GetRegion(new Rect2I(cut.OffsetX, cut.OffsetY, piece.Size.X, piece.Size.Y));
+    }
+
+    /// <summary>The bytes in each 4x4 block of a block-compressed format, or null for a format laid out otherwise.</summary>
+    private static int? BlockBytes(Image.Format format) => format switch
+    {
+        Image.Format.Dxt1 or Image.Format.RgtcR or Image.Format.Etc or Image.Format.Etc2R11 or Image.Format.Etc2R11S
+            or Image.Format.Etc2Rgb8 or Image.Format.Etc2Rgb8A1 => 8,
+        Image.Format.Dxt3 or Image.Format.Dxt5 or Image.Format.RgtcRg or Image.Format.BptcRgba or Image.Format.BptcRgbf
+            or Image.Format.BptcRgbfu or Image.Format.Etc2Rg11 or Image.Format.Etc2Rg11S or Image.Format.Etc2Rgba8
+            or Image.Format.Etc2RaAsRg or Image.Format.Dxt5RaAsRg or Image.Format.Astc4X4 or Image.Format.Astc4X4Hdr => 16,
+        _ => null,
+    };
+
+    /// <summary>
+    /// An image as plain RGBA without mipmaps, changed in place, so it must be the caller's own copy. Null if it's empty;
+    /// throws if it's compressed in a way the engine can't undo.
+    /// </summary>
+    private static Image? Plain(Image? image)
+    {
+        if (image is null || image.IsEmpty())
+        {
+            return null;
+        }
+
+        if (image.HasMipmaps())
+        {
+            image.ClearMipmaps();
+        }
+
+        if (image.IsCompressed())
+        {
+            image.Decompress();
+            if (image.IsCompressed())
+            {
+                throw new InvalidOperationException($"its {image.GetFormat()} pictures can't be decompressed");
+            }
+        }
+
+        if (image.GetFormat() != Image.Format.Rgba8)
+        {
+            image.Convert(Image.Format.Rgba8);
+        }
+
+        return image;
     }
 
     /// <summary>The opaque part of the art within an area of the button, or null if there's none.</summary>
