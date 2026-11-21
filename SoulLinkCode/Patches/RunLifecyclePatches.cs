@@ -8,6 +8,7 @@ using SoulLink.SoulLinkCode.Linking;
 using SoulLink.SoulLinkCode.Lobby;
 using SoulLink.SoulLinkCode.Rewards;
 using SoulLink.SoulLinkCode.Shops;
+using SoulLink.SoulLinkCode.Ui;
 
 namespace SoulLink.SoulLinkCode.Patches;
 
@@ -33,6 +34,14 @@ internal static class RunLifecyclePatches
         SoulLinkMode.RunEnded();
         ResetScreens();
     }
+
+    /// <summary>
+    /// The local player leaving an event or a campfire for the map: card picks they backed out of there stop waiting for
+    /// them.
+    /// </summary>
+    [HarmonyPatch(nameof(RunManager.Proceed))]
+    [HarmonyPrefix]
+    private static void LeaveRoom() => Guard.Run("leave the card picks backed out of", DeckChoices.LeavingRoom);
 
     /// <summary>Forgets every screen's tracking from the last run.</summary>
     private static void ResetScreens()

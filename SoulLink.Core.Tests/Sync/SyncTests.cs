@@ -561,6 +561,54 @@ public class SyncTests
     }
 
     [Fact]
+    public void Backing_out_of_a_linked_pick_takes_it_back_and_teammates_still_wait()
+    {
+        // Ana and Ben both Smith. Ana confirms a card, then backs out of her screen: that takes her pick back, but she's
+        // still in the pick, so Ben's pick waits for her. Reopening Smith rejoins the same pick.
+        var network = new SyncTestNetwork();
+        const string smith = "f2/campfire|SMITH/cards-1";
+        static CardChoiceDecision Decision(SyncState state) => state.Find<CardTable>(smith)!.Decision;
+        static string Id(PlayerId owner, int number) => SyncArgs.Number(Card(owner, number).Value);
+        network.Send(smith, Ana, SyncActions.CardsJoin, CardTable.JoinArgs(1, Screen(Ana, 5).Cards));
+        network.Send(smith, Ben, SyncActions.CardsJoin, CardTable.JoinArgs(1, Screen(Ben, 5).Cards));
+        network.Send(smith, Ana, SyncActions.CardsChoose, Id(Ana, 3));
+
+        Assert.True(network.Send(smith, Ana, SyncActions.CardsMark).IsAccepted);
+        Assert.Null(network.Agreed(state => Decision(state).VoteOf(Ana)));
+        Assert.True(network.Agreed(state => Decision(state).IsParticipant(Ana)));
+
+        network.Send(smith, Ben, SyncActions.CardsChoose, Id(Ben, 3));
+        Assert.Empty(network.Agreed(state => Decision(state).Commits.ToList()));
+
+        Assert.True(network.Send(smith, Ana, SyncActions.CardsJoin, CardTable.JoinArgs(1, Screen(Ana, 5).Cards)).IsAccepted);
+        Assert.Equal(Selection.Of(Card(Ben, 3)), network.Agreed(state => Decision(state).VoteOf(Ben)));
+        network.Send(smith, Ana, SyncActions.CardsChoose, Id(Ana, 3));
+
+        Assert.Equal(Selection.Of(Card(Ana, 3)), network.Agreed(state => Decision(state).CommitOf(Ana)?.Choice));
+        Assert.Equal(Selection.Of(Card(Ben, 3)), network.Agreed(state => Decision(state).CommitOf(Ben)?.Choice));
+    }
+
+    [Fact]
+    public void Backing_out_of_offered_cards_takes_the_pick_back_and_teammates_still_wait()
+    {
+        var network = new SyncTestNetwork();
+        const string offered = "f2/event/1|slot:2/cards-1";
+        static OptionDecision Decision(SyncState state) => state.Find<OptionTable>(offered)!.Decision;
+        network.Send(offered, Ana, SyncActions.OptionsJoin, OptionTable.JoinArgs(1, Slots(3)));
+        network.Send(offered, Ben, SyncActions.OptionsJoin, OptionTable.JoinArgs(1, Slots(3)));
+        network.Send(offered, Ana, SyncActions.OptionsChoose, Slot(2).Value);
+
+        Assert.True(network.Send(offered, Ana, SyncActions.OptionsMark).IsAccepted);
+        network.Send(offered, Ben, SyncActions.OptionsChoose, Slot(2).Value);
+        Assert.Empty(network.Agreed(state => Decision(state).Commits.ToList()));
+        Assert.True(network.Agreed(state => Decision(state).IsParticipant(Ana)));
+
+        network.Send(offered, Ana, SyncActions.OptionsChoose, Slot(2).Value);
+        Assert.Equal(Selection.Of(Slot(2)), network.Agreed(state => Decision(state).CommitOf(Ana)?.Choice));
+        Assert.Equal(Selection.Of(Slot(2)), network.Agreed(state => Decision(state).CommitOf(Ben)?.Choice));
+    }
+
+    [Fact]
     public void Selections_must_be_on_the_players_own_screen()
     {
         var network = new SyncTestNetwork();
