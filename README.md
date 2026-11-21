@@ -74,11 +74,11 @@ $env:DOTNET_ROLL_FORWARD = "Major"; dotnet test SoulLink.Core.Tests/SoulLink.Cor
 
 The rules engine tests don't need the game, and CI runs them on every push. The mod project isn't built in CI because it needs the game's DLLs.
 
-To try co-op on one PC, build the mod, put a `steam_appid.txt` file containing `2868840` in the game folder so the game can start outside Steam, and start a host and a client from that folder:
+To try co-op on one PC, build the mod, put a `steam_appid.txt` file containing `2868840` in the game folder so the game can start outside Steam, and start a host and a client from that folder in PowerShell:
 
-```bat
-start "" SlayTheSpire2.exe -fastmp host_standard -wpos 0 0
-start "" SlayTheSpire2.exe -fastmp join -wpos 960 0
+```powershell
+Start-Process .\SlayTheSpire2.exe -ArgumentList "-fastmp host_standard -wpos 0 0"
+Start-Process .\SlayTheSpire2.exe -ArgumentList "-fastmp join -wpos 960 0"
 ```
 
 The host opens a standard co-op lobby and the client joins it after a moment; more clients need `-clientId 1001`, `1002` and so on. Each window's log should show `Soul Link ... loaded` near the top and `Soul Link session started as host` (or `client`) when the run starts; `depends on mods which have not been loaded: BaseLib` means BaseLib is still turned off. To watch the mod's log lines live, turn on "Open log window on startup" under Mod Configuration → BaseLib; the log is also saved in `%AppData%\SlayTheSpire2\logs\godot.log`.
