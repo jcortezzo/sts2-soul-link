@@ -9,6 +9,7 @@ using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
 using MegaCrit.Sts2.Core.Runs;
 using SoulLink.Core;
+using SoulLink.Core.Decisions;
 using SoulLink.Core.Shops;
 using SoulLink.Core.Sync;
 using SoulLink.SoulLinkCode.Cards;
@@ -340,7 +341,8 @@ internal static class ShopLinks
     /// <summary>
     /// Marks a purchase as the source of what follows: a card bought links with the cards the others bought from the
     /// same slot, and a card screen the purchase opens, like card removal's or a Blitz ware's, links with the screens of
-    /// everyone who bought that slot and can't be backed out of.
+    /// everyone who bought the same thing in that slot and can't be backed out of. A teammate with a different ware or
+    /// relic there opens no matching screen, so the player's screen doesn't wait for theirs.
     /// </summary>
     private static void MarkSource(string table, Purchase purchase)
     {
@@ -348,10 +350,43 @@ internal static class ShopLinks
         DeckChoices.Acting(
             table,
             purchase.Slot.ToString(),
-            () => Shop(table) is { } shop
-                ? shop.Purchases.Where(other => other.Slot == purchase.Slot).Select(other => other.Player).Distinct().ToList()
-                : [],
+            () =>
+            {
+                if (Shop(table) is not { } shop)
+                {
+                    return [];
+                }
+
+                var mine = ItemOf(purchase.Player, purchase.Slot);
+                return shop.Purchases
+                    .Where(other => other.Slot == purchase.Slot && SameAction.Matches(mine, ItemOf(other.Player, other.Slot)))
+                    .Select(other => other.Player)
+                    .Distinct()
+                    .ToList();
+            },
             binding: true);
+    }
+
+    /// <summary>
+    /// What a player has in a shop slot, as an id: a Blitz ware's kind, or the relic, card or potion. Null when it isn't
+    /// known, as for a relic the game cleared from the slot once it was bought, or for card removal, which is the same
+    /// for everyone.
+    /// </summary>
+    private static string? ItemOf(PlayerId player, ShopSlot slot)
+    {
+        if (OptionLinks.PlayerOf(player) is not { } owner || InventoryOf(owner) is not { } inventory)
+        {
+            return null;
+        }
+
+        return Slots(inventory).Where(item => item.Slot == slot).Select(item => item.Entry).FirstOrDefault() switch
+        {
+            BlitzMerchantEntry ware => $"ware:{ware.MerchantEntryType}",
+            MerchantRelicEntry { Model: { } relic } => $"relic:{relic.Id}",
+            MerchantCardEntry { CreationResult.Card: { } card } => $"card:{card.Id}",
+            MerchantPotionEntry { Model: { } potion } => $"potion:{potion.Id}",
+            _ => null,
+        };
     }
 
 

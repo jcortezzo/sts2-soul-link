@@ -13,7 +13,7 @@ using SoulLink.SoulLinkCode.Ui;
 namespace SoulLink.SoulLinkCode.Lobby;
 
 /// <summary>
-/// Puts the Soul Link toggle next to the Embark button when a co-op lobby opens: standard, Blitz, Dread, daily and
+/// Puts the Soul Link toggle above the Embark button when a co-op lobby opens: standard, Blitz, Dread, daily and
 /// custom runs, and the screens for loading a saved co-op run. Single-player screens don't get one.
 /// </summary>
 [HarmonyPatch]

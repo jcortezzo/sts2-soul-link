@@ -27,14 +27,15 @@ The card matching and mode defaults are proposals; see Proposed defaults and ope
 
 ### Turning Soul Link on or off for a run
 
-Every co-op lobby has a Soul Link toggle left of the Embark button: standard, Blitz, Dread, daily and custom runs, and
+Every co-op lobby has a Soul Link toggle above the Embark button: standard, Blitz, Dread, daily and custom runs, and
 loading a saved co-op run. Single-player screens don't have one.
 
 - **The host decides.** Clicking the toggle flips Soul Link for the host's runs, the same setting as in the mod config
   menu, and it's saved for next time. Teammates see the host's choice on their own toggle and hear it change, but
   can't change it; hovering the toggle says so.
-- **On:** Necrobinder-pink flames burn around the Embark button. Turning it on lights them with a burst of fire and a
-  whoosh; turning it off puts them out in a puff of smoke.
+- **On:** Necrobinder-pink flames burn around the Embark button, rising from the button itself rather than the box
+  around it. Turning it on lights them with a burst of fire and a whoosh; turning it off puts them out in a puff of
+  smoke.
 - **When it counts:** the run uses whatever the toggle shows when it starts. The host tells everyone again as the run
   starts, so a teammate who missed the lobby's word still follows the host. A teammate who never hears from the host,
   as with a host on an older version, plays linked, as before.
@@ -97,11 +98,11 @@ Everyone takes the same slot, or everyone skips. Slots count left to right on ea
 
 When several players choose a card from their deck for the same action, the first player's pick sets the target and everyone else takes their matching card. This covers upgrades, removals, transforms, enchants, duplicates and any other card choice outside combat.
 
-The players in the action are the ones doing that same action at that moment: everyone who Smiths at a campfire, everyone who bought card removal, everyone who took the same event option. For multi-card picks (choose 2), the whole set must match.
+The players in the action are the ones doing that same action at that moment: everyone who Smiths at a campfire, everyone who bought card removal, everyone who took the same event option. Taking the same slot isn't enough when the slot holds different things: at Neow, a player whose first option transforms a card and a teammate whose first option is a relic aren't in the same action, so the transform doesn't wait for them. The same goes for a shop slot that holds something different for each player. For multi-card picks (choose 2), the whole set must match.
 
 You pick on the game's own card screen as usual. With everyone agrees, confirming your pick is your vote: you're taken back to the cards, with your portrait on the one you picked and your teammates' portraits on theirs, and the screen stays open until everyone's picks agree, so you can still change it. With first click, the first confirmed pick decides. If you back out of a screen that lets you, like Smith's, you leave the linked pick, so nobody waits for you.
 
-On screens where you pick several cards, like Yummy Cookie's four upgrades, your teammates see each card as you select it, before you confirm: a faded portrait means selected, a solid one confirmed. Confirming or cancelling the preview keeps your selection on the screen. Click a selected card to unselect it; that takes back your confirm, so the pick only goes through once everyone has confirmed matching cards again. Once you've selected the full number, unselect one before selecting another. Confirming waits a few seconds for teammates whose screens haven't opened yet. A teammate whose screen opens after a pick was made follows it: with first click their matching card is picked for them, and with everyone agrees their matching card is the one they can confirm. Cards offered on the spot rather than from your deck, like Room Full of Cheese's commons, match by slot instead.
+On screens where you pick several cards, like Yummy Cookie's four upgrades, your teammates see each card as you select it, before you confirm: a faded portrait means selected, a solid one confirmed. Confirming or cancelling the preview keeps your selection on the screen. Click a selected card to unselect it; that takes back your confirm, so the pick only goes through once everyone has confirmed matching cards again. Once you've selected the full number, unselect one before selecting another. Confirming waits a few seconds for teammates in the same action whose screens haven't opened yet. A teammate whose screen opens after a pick was made follows it: with first click their matching card is picked for them, and with everyone agrees their matching card is the one they can confirm. Cards offered on the spot rather than from your deck, like Room Full of Cheese's commons, match by slot instead.
 
 ### Linked cards
 

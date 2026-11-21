@@ -21,7 +21,7 @@ The full rules, settings and worked examples are in [docs/rules.md](docs/rules.m
 - **Shared death:** optional. When on, any player's death ends the run.
 
 The host picks these in BaseLib's mod config menu, and everyone in the run plays under the host's settings. To play a
-run without Soul Link, the host clicks the Soul Link toggle left of the lobby's Embark button: pink flames around the
+run without Soul Link, the host clicks the Soul Link toggle above the lobby's Embark button: pink flames around the
 button mean it's on.
 
 ## Repository layout

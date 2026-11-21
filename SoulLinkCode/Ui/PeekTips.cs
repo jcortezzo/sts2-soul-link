@@ -20,10 +20,10 @@ internal static class PeekTips
 {
     private const string IdPrefix = "SoulLink.Peek.";
 
-    private static readonly PropertyInfo TitleProperty = AccessTools.Property(typeof(HoverTip), nameof(HoverTip.Title));
-    private static readonly PropertyInfo DescriptionProperty = AccessTools.Property(typeof(HoverTip), nameof(HoverTip.Description));
-    private static readonly PropertyInfo IconProperty = AccessTools.Property(typeof(HoverTip), nameof(HoverTip.Icon));
-    private static readonly PropertyInfo IdProperty = AccessTools.Property(typeof(HoverTip), nameof(HoverTip.Id));
+    private static readonly TipSetter TitleProperty = new(nameof(HoverTip.Title));
+    private static readonly TipSetter DescriptionProperty = new(nameof(HoverTip.Description));
+    private static readonly TipSetter IconProperty = new(nameof(HoverTip.Icon));
+    private static readonly TipSetter IdProperty = new(nameof(HoverTip.Id));
     private static readonly Regex Tags = new(@"\[[^\]]*\]", RegexOptions.Compiled);
 
     private static int _made;
@@ -182,4 +182,41 @@ internal static class PeekTips
     public static string Gold(string name) => $"[gold]{name.Replace("[", "[lb]", StringComparison.Ordinal)}[/gold]";
 
     private static string NameOf(PlayerId player) => OptionLinks.Session?.NameOf(player) ?? "Teammate";
+
+    /// <summary>
+    /// Sets one of a text tip's values, which the game only sets from its own localization tables. It uses the value's
+    /// setter if it has one and the field behind it if not: v0.113 took the setter off <see cref="HoverTip.Id"/>.
+    /// Works on a boxed tip, so the box keeps the value.
+    /// </summary>
+    private sealed class TipSetter
+    {
+        private readonly MethodInfo? _setter;
+        private readonly FieldInfo? _field;
+        private readonly string _name;
+        private bool _warned;
+
+        public TipSetter(string name)
+        {
+            _name = name;
+            _setter = AccessTools.Property(typeof(HoverTip), name)?.GetSetMethod(nonPublic: true);
+            _field = _setter is null ? AccessTools.Field(typeof(HoverTip), $"<{name}>k__BackingField") : null;
+        }
+
+        public void SetValue(object tip, object? value)
+        {
+            if (_setter is not null)
+            {
+                _setter.Invoke(tip, [value]);
+            }
+            else if (_field is not null)
+            {
+                _field.SetValue(tip, value);
+            }
+            else if (!_warned)
+            {
+                _warned = true;
+                MainFile.Logger.Warn($"Soul Link can't set a hover tip's {_name}, so its teammate tips show without it.");
+            }
+        }
+    }
 }

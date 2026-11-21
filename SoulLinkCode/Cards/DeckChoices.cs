@@ -616,6 +616,12 @@ internal static class DeckChoices
         {
             NOverlayStack.Instance?.Remove(screen);
         }
+
+        // The log says when a linked screen stays up after its pick, which would leave the player stuck on it.
+        if (GodotObject.IsInstanceValid(screen) && screen.IsInsideTree() && !screen.IsQueuedForDeletion())
+        {
+            MainFile.Logger.Warn($"Soul Link finished a card screen ({screen.GetType().Name}) but it's still open.");
+        }
     }
 
     private static LinkedPick? Decision(OpenScreen open)

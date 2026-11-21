@@ -35,11 +35,15 @@ internal static class EventLinks
     /// <summary>How many options each player has chosen in each room, keyed by room and player.</summary>
     private static readonly Dictionary<string, int> RoomChoices = new(StringComparer.Ordinal);
 
+    /// <summary>The option each player took on each page, by its text key, keyed by the page's table and the player.</summary>
+    private static readonly Dictionary<string, string> TakenOptions = new(StringComparer.Ordinal);
+
     /// <summary>Forgets everything from the last run.</summary>
     public static void Reset()
     {
         Choices.Clear();
         RoomChoices.Clear();
+        TakenOptions.Clear();
     }
 
     public static EventSynchronizer? Synchronizer => RunManager.Instance?.EventSynchronizer;
@@ -100,12 +104,19 @@ internal static class EventLinks
     /// Counts a player's choice on their current page, before the game applies it, so the next page they see is a new
     /// decision even when it's the same page again.
     /// </summary>
-    public static void CountChoice(EventSynchronizer synchronizer, Player player)
+    public static void CountChoice(EventSynchronizer synchronizer, Player player, int optionIndex)
     {
         var ev = synchronizer.GetEventForPlayer(player);
         if (ev is null || ev.IsShared || ev.IsFinished)
         {
             return;
+        }
+
+        // What they took, while the page is still the one they took it on.
+        if (TableId(ev) is { } table && optionIndex >= 0 && optionIndex < ev.CurrentOptions.Count
+            && ev.CurrentOptions[optionIndex].TextKey is { Length: > 0 } text)
+        {
+            TakenOptions[TakenKey(table, new PlayerId(player.NetId))] = text;
         }
 
         var key = ChoiceKey(player, PageOf(ev));
@@ -223,6 +234,36 @@ internal static class EventLinks
     private static bool IsFirstClick => OptionLinks.Session?.Run?.Settings.WhoDecides == WhoDecides.FirstClick;
 
     private static string RoomOf(Player player) => player.RunState.RunLocation.ToString();
+
+    /// <summary>
+    /// What a player has in a slot of a page, by the option's text key: the option they took there, or, while they're
+    /// still on the page, the one in that slot. Null if this peer can't tell, as for a player not on the page yet.
+    /// </summary>
+    public static string? OptionTextOf(string table, PlayerId player, OptionKey slot)
+    {
+        if (TakenOptions.TryGetValue(TakenKey(table, player), out var taken))
+        {
+            return taken;
+        }
+
+        if (Synchronizer is not { } synchronizer || slot.SlotNumber is not { } number)
+        {
+            return null;
+        }
+
+        foreach (var ev in synchronizer.Events)
+        {
+            if (ev.Owner is { } owner && owner.NetId == player.Value && !ev.IsFinished && TableId(ev) == table
+                && number >= 1 && number <= ev.CurrentOptions.Count)
+            {
+                return ev.CurrentOptions[number - 1].TextKey;
+            }
+        }
+
+        return null;
+    }
+
+    private static string TakenKey(string table, PlayerId player) => $"{table}|{player.Value}";
 
     private static string RoomKey(Player player) => $"{RoomOf(player)}|{player.NetId}";
 

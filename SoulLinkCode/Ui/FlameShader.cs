@@ -87,6 +87,9 @@ internal static class FlameShader
         uniform float rooted = 0.55;
         uniform float ragged = 0.24;
         uniform float hollow = 1.0;
+        uniform sampler2D shape : filter_linear, repeat_disable;
+        uniform float use_shape = 0.0;
+        uniform float shape_range = 128.0;
         uniform vec4 core_color : source_color = vec4(1.0, 0.902, 0.949, 1.0);
         uniform vec4 mid_color : source_color = vec4(0.992, 0.596, 0.788, 1.0);
         uniform vec4 outer_color : source_color = vec4(0.675, 0.016, 0.525, 1.0);
@@ -134,19 +137,31 @@ internal static class FlameShader
         }
 
         void fragment() {
-            vec2 half_size = max(button_rect.zw * 0.5, vec2(1.0));
-            vec2 centre = button_rect.xy + half_size;
-            float r = clamp(corner, 0.0, min(half_size.x, half_size.y));
-            float d = rounded_box(px, centre, half_size, r);
+            // How far this pixel is from the edge the flames rise from, and the way out from it.
+            float d;
+            vec2 dir = vec2(0.0, -1.0);
+            if (use_shape > 0.5) {
+                // The button art's own outline, read from its pictures.
+                vec3 s = texture(shape, px / rect_size).rgb;
+                d = (s.r - 0.5) * 2.0 * shape_range;
+                vec2 g = s.gb * 2.0 - 1.0;
+                if (length(g) > 0.001) {
+                    dir = normalize(g);
+                }
+            } else {
+                vec2 half_size = max(button_rect.zw * 0.5, vec2(1.0));
+                vec2 centre = button_rect.xy + half_size;
+                float r = clamp(corner, 0.0, min(half_size.x, half_size.y));
+                d = rounded_box(px, centre, half_size, r);
+                vec2 rel = px - centre;
+                vec2 q = max(abs(rel) - half_size + vec2(r), vec2(0.0));
+                if (q.x + q.y > 0.0) {
+                    dir = normalize(q) * sign(rel);
+                }
+            }
             float out_d = max(d, 0.0);
 
-            // The way out from the nearest edge, and how much it faces up: 1 straight up, 0 sideways, -1 down.
-            vec2 rel = px - centre;
-            vec2 q = max(abs(rel) - half_size + vec2(r), vec2(0.0));
-            vec2 dir = vec2(0.0, -1.0);
-            if (q.x + q.y > 0.0) {
-                dir = normalize(q) * sign(rel);
-            }
+            // How much the nearest edge faces up: 1 straight up, 0 sideways, -1 down.
             float up = -dir.y;
 
             float lift = up >= 0.0 ? mix(side_reach, top_reach, pow(up, taper)) : mix(side_reach, bottom_reach, -up);

@@ -25,9 +25,9 @@ internal static class EventTrackingPatches
     /// <summary>Every player's choice in an event they don't vote on goes through here, on every peer.</summary>
     [HarmonyPatch(typeof(EventSynchronizer), "ChooseOptionForEvent")]
     [HarmonyPrefix]
-    private static void CountChoice(EventSynchronizer __instance, Player player) => Guard.Run("count an event choice", () =>
+    private static void CountChoice(EventSynchronizer __instance, Player player, int optionIndex) => Guard.Run("count an event choice", () =>
     {
-        EventLinks.CountChoice(__instance, player);
+        EventLinks.CountChoice(__instance, player, optionIndex);
         EventExecutor.Schedule();
     });
 

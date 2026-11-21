@@ -67,16 +67,27 @@ internal static class EventExecutor
 
     /// <summary>
     /// Marks the option the local player takes as the source of what follows from it: cards it gives link with the
-    /// cards the others got from it, and a card screen it opens links with theirs.
+    /// cards the others got from it, and a card screen it opens links with the screens of teammates who took the same
+    /// option. A teammate with something else in that slot, like a relic where the player has a transform at Neow,
+    /// opens no matching screen, so the player's screen doesn't wait for theirs.
     /// </summary>
     private static void MarkSource(string table, Commit<OptionKey> commit)
     {
         var key = commit.Choice.Items[0];
         CardLinksSync.GainingFrom(table, key.Value, commit.Root);
         DeckChoices.Acting(table, key.Value, () =>
-            EventLinks.DecisionOf(table) is { } decision
-                ? decision.Participants.Where(player => decision.CommitOf(player)?.Choice.Contains(key) == true).ToList()
-                : []);
+        {
+            if (EventLinks.DecisionOf(table) is not { } decision || SoulLinkSession.Current is not { } session)
+            {
+                return [];
+            }
+
+            var mine = EventLinks.OptionTextOf(table, session.Me, key);
+            return decision.Participants
+                .Where(player => decision.CommitOf(player)?.Choice.Contains(key) == true
+                    && SameAction.Matches(mine, EventLinks.OptionTextOf(table, player, key)))
+                .ToList();
+        });
     }
 
     /// <summary>Handles the local player's click on an option of a linked page. The game never acts on it directly.</summary>

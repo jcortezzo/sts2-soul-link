@@ -10,10 +10,11 @@ using SoulLink.SoulLinkCode.Lobby;
 namespace SoulLink.SoulLinkCode.Ui;
 
 /// <summary>
-/// The Soul Link toggle left of a co-op lobby's Embark button, and Necrobinder-pink flames around the button while Soul
-/// Link is on. The host clicks the toggle to link the run or not: the flames light with a burst and a whoosh, or go out
-/// in a puff of smoke. Clients see and hear the host's choice but can't change it. Both are children of the button, so
-/// they slide with it, and they fade out while the button is hidden, as after clicking Embark.
+/// The Soul Link toggle above a co-op lobby's Embark button, and Necrobinder-pink flames around the button while Soul
+/// Link is on, tracing the button's art. The host clicks the toggle to link the run or not: the flames light with a
+/// burst and a whoosh, or go out in a puff of smoke. Clients see and hear the host's choice but can't change it. Both
+/// are children of the button, so they slide with it, and they fade out while the button is hidden, as after clicking
+/// Embark.
 /// </summary>
 internal static class LobbyToggle
 {
@@ -32,6 +33,8 @@ internal static class LobbyToggle
     private const string ScaleTweenMeta = "soul_link_scale_tween";
     private const string ShakeTweenMeta = "soul_link_shake_tween";
     private const string PlaceMeta = "soul_link_place";
+    private const string ArtMeta = "soul_link_art";
+    private const string ArtSizeMeta = "soul_link_art_size";
 
     private const string FontPath = "res://themes/kreon_bold_shared.tres";
     /// <summary>The fire whoosh the game plays for kindling a campfire, with the click of a tickbox being ticked.</summary>
@@ -47,16 +50,22 @@ internal static class LobbyToggle
     /// <summary>The game's fire bursts are 0.75 for a creature; the button is smaller.</summary>
     private const float BurstScale = 0.6f;
 
-    /// <summary>The space between the toggle and the button's art.</summary>
-    private const float BadgeGap = 26;
+    /// <summary>
+    /// The space between the top of the button's art and the toggle above it: the flames rise into it, and their tips
+    /// reach the toggle as they flare.
+    /// </summary>
+    private const float BadgeGap = 52;
 
     /// <summary>How far the flame node reaches past the button's art, with room for the flames and their fade.</summary>
-    private const float RingSide = 84;
+    private const float RingSide = 68;
 
-    private const float RingTop = 144;
+    private const float RingTop = 100;
     private const float RingBottom = 36;
 
-    /// <summary>How far inside the art's rectangle the flames start, as the art rarely fills it to the edge.</summary>
+    /// <summary>
+    /// When the art's outline can't be read, how far inside the art's rectangle the flames start, as the art rarely
+    /// fills it to the edge.
+    /// </summary>
     private const float RingInset = 4;
 
     private static readonly Vector2 BadgeSize = new(196, 58);
@@ -68,7 +77,7 @@ internal static class LobbyToggle
     private static readonly Vector2 WickOnBadge = new(34, 40);
 
     private static readonly FlameShape RingShape = new(
-        Corner: 16, TopReach: 90, SideReach: 30, BottomReach: 12, Taper: 1.5f, NoisePx: 36, Speed: 1.4f,
+        Corner: 16, TopReach: 60, SideReach: 30, BottomReach: 12, Taper: 1.5f, NoisePx: 36, Speed: 1.4f,
         HaloPx: 16, Embers: 1, EmberPx: 24, EdgePx: 16, Wick: 0, Rooted: 0.55f, Ragged: 0.24f, Hollow: true);
 
     private static readonly FlameShape IconShape = new(
@@ -82,6 +91,9 @@ internal static class LobbyToggle
 
     /// <summary>The buttons with a toggle, by instance id, so a change from the host reaches whichever screen is open.</summary>
     private static readonly List<ulong> Buttons = [];
+
+    /// <summary>Whether the log already says how the flames were fitted to the button, which it says once a game.</summary>
+    private static bool _shapeLogged;
 
     /// <summary>Adds the toggle and flames to a lobby's Embark button, or updates them, showing the current choice.</summary>
     public static void Attach(NConfirmButton button)
@@ -112,7 +124,7 @@ internal static class LobbyToggle
             image.ItemRectChanged += () => Guard.Run("place the Soul Link toggle", () => Layout(button));
         }
 
-        Layout(button);
+        Layout(button, force: true);
         var id = button.GetInstanceId();
         if (!Buttons.Contains(id))
         {
@@ -274,8 +286,11 @@ internal static class LobbyToggle
         return material;
     }
 
-    /// <summary>Fits the flames around the button's art and puts the toggle left of it.</summary>
-    private static void Layout(NConfirmButton button)
+    /// <summary>
+    /// Fits the flames to the button's art and puts the toggle above it. The flames trace the art's own outline when its
+    /// pictures can be read, and its rectangle when not. Reading the outline only happens when the art changes size.
+    /// </summary>
+    private static void Layout(NConfirmButton button, bool force = false)
     {
         if (!GodotObject.IsInstanceValid(button))
         {
@@ -283,24 +298,62 @@ internal static class LobbyToggle
         }
 
         var art = ArtOf(button);
-        if (button.GetNodeOrNull<ColorRect>(RingName) is { } ring)
+        var ring = button.GetNodeOrNull<ColorRect>(RingName);
+        var badge = button.GetNodeOrNull<Control>(BadgeName);
+        if (!force && button.HasMeta(ArtSizeMeta) && button.GetMeta(ArtSizeMeta).AsVector2() == art.Size)
         {
-            ring.Position = art.Position - new Vector2(RingSide, RingTop);
-            ring.Size = art.Size + new Vector2(RingSide * 2, RingTop + RingBottom);
-            FlameShader.Set(ring, "rect_size", ring.Size);
-            FlameShader.Set(ring, "button_rect", new Vector4(
-                RingSide + RingInset,
-                RingTop + RingInset,
-                Math.Max(1, art.Size.X - RingInset * 2),
-                Math.Max(1, art.Size.Y - RingInset * 2)));
+            return;
         }
 
-        if (button.GetNodeOrNull<Control>(BadgeName) is { } badge)
+        button.SetMeta(ArtSizeMeta, art.Size);
+        var visible = art;
+        if (ring is not null)
         {
-            badge.Position = new Vector2(art.Position.X - BadgeSize.X - BadgeGap, art.Position.Y + (art.Size.Y - BadgeSize.Y) / 2);
+            var skip = new Node?[] { ring, badge }.OfType<Node>().ToList();
+            var outline = ButtonShape.Read(button, skip, RingSide, RingTop, RingBottom);
+            if (!_shapeLogged)
+            {
+                _shapeLogged = true;
+                MainFile.Logger.Info(outline is not null
+                    ? $"Soul Link's flames trace the Embark button's art ({outline.Bounds.Size.X:0}x{outline.Bounds.Size.Y:0} of {art.Size.X:0}x{art.Size.Y:0})."
+                    : $"Soul Link couldn't read the Embark button's art, so its flames follow the button's box. The button holds: {ButtonShape.Describe(button, skip)}.");
+            }
+
+            if (outline is not null)
+            {
+                ring.Position = outline.Area.Position;
+                ring.Size = outline.Area.Size;
+                FlameShader.Set(ring, "shape", outline.Texture);
+                FlameShader.Set(ring, "shape_range", ButtonShape.Range);
+                FlameShader.Set(ring, "use_shape", 1f);
+                visible = outline.Bounds;
+            }
+            else
+            {
+                ring.Position = art.Position - new Vector2(RingSide, RingTop);
+                ring.Size = art.Size + new Vector2(RingSide * 2, RingTop + RingBottom);
+                FlameShader.Set(ring, "use_shape", 0f);
+                FlameShader.Set(ring, "button_rect", new Vector4(
+                    RingSide + RingInset,
+                    RingTop + RingInset,
+                    Math.Max(1, art.Size.X - RingInset * 2),
+                    Math.Max(1, art.Size.Y - RingInset * 2)));
+            }
+
+            FlameShader.Set(ring, "rect_size", ring.Size);
+        }
+
+        button.SetMeta(ArtMeta, visible);
+        if (badge is not null)
+        {
+            badge.Position = new Vector2(visible.Position.X + ((visible.Size.X - BadgeSize.X) / 2), visible.Position.Y - BadgeGap - BadgeSize.Y);
             badge.SetMeta(PlaceMeta, badge.Position);
         }
     }
+
+    /// <summary>The visible part of the button's art, as the flames last traced it.</summary>
+    private static Rect2 VisibleArtOf(NConfirmButton button) =>
+        button.HasMeta(ArtMeta) ? button.GetMeta(ArtMeta).AsRect2() : ArtOf(button);
 
     /// <summary>The button's art in the button's own coordinates, or the whole button if the art has no size yet.</summary>
     private static Rect2 ArtOf(NConfirmButton button)
@@ -341,7 +394,7 @@ internal static class LobbyToggle
             if (seen && NFireBurstVfx.Create(Vector2.Zero, BurstScale, FlameShader.Pink) is { } burst)
             {
                 button.AddChild(burst);
-                burst.GlobalPosition = button.GetGlobalTransform() * BottomCentre(ArtOf(button));
+                burst.GlobalPosition = button.GetGlobalTransform() * BottomCentre(VisibleArtOf(button));
             }
         }
         else
@@ -352,7 +405,7 @@ internal static class LobbyToggle
             if (seen && NFireSmokePuffVfx.Create(Vector2.Zero) is { } smoke)
             {
                 button.AddChild(smoke);
-                smoke.GlobalPosition = button.GetGlobalTransform() * TopCentre(ArtOf(button));
+                smoke.GlobalPosition = button.GetGlobalTransform() * TopCentre(VisibleArtOf(button));
                 smoke.Scale = new Vector2(0.8f, 0.8f);
             }
         }
