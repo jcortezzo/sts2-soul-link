@@ -131,9 +131,11 @@ internal static class DeckChoices
             fromDeck
                 ? CardTable.JoinArgs(pickCount, ids.Select(id => new ScreenCard(id!.Value)))
                 : OptionTable.JoinArgs(pickCount, Enumerable.Range(1, cards.Count).Select(slot => new DecisionOption(OptionKey.Slot(slot)))));
-        _open = new OpenScreen(screen, table, fromDeck, pickCount, cards, context.SameChoice, join);
-        MainFile.Logger.Info($"Soul Link linked the card screen {table}: {cards.Count} {(fromDeck ? "deck" : "offered")} card(s), pick {pickCount}.");
-        if (context.Binding)
+        var teammates = context.SameChoice().Count(player => player != session.Me);
+        var locked = BackOut.IsLocked(context.Binding, session.Run?.Settings.WhoDecides ?? WhoDecides.FirstClick, teammates);
+        _open = new OpenScreen(screen, table, fromDeck, pickCount, cards, context.SameChoice, join, Locked: locked);
+        MainFile.Logger.Info($"Soul Link linked the card screen {table}: {cards.Count} {(fromDeck ? "deck" : "offered")} card(s), pick {pickCount}{(locked ? ", Back locked" : "")}.");
+        if (locked)
         {
             MakeUncancelable(screen);
         }
@@ -310,6 +312,7 @@ internal static class DeckChoices
         var grid = GridField(open.Screen);
         var decision = Decision(open);
         var views = decision?.Views.ToList();
+        open = LockIfShared(open, decision, session);
 
         // On "choose N" screens the local player's portrait follows their own screen: solid on a confirmed pick, faded
         // on cards they've only selected. The local copy of the linked state can lag behind their clicks.
@@ -350,6 +353,31 @@ internal static class DeckChoices
         }
 
         SetStatus(open.Screen, StatusOf(open, decision, session));
+    }
+
+    /// <summary>
+    /// Locks the screen's Back button once a teammate shares the pick, under everyone agrees: backing out would take the
+    /// player out of the pick, and the teammate's pick would go ahead without them. A teammate can join after the screen
+    /// opened, so this is checked again whenever the linked state changes.
+    /// </summary>
+    private static OpenScreen LockIfShared(OpenScreen open, LinkedPick? decision, SoulLinkSession session)
+    {
+        if (open.Locked || session.Run is not { } run)
+        {
+            return open;
+        }
+
+        var teammates = (decision?.Participants ?? []).Concat(open.SameChoice()).Distinct().Count(player => player != session.Me);
+        if (!BackOut.IsLocked(binding: false, run.Settings.WhoDecides, teammates))
+        {
+            return open;
+        }
+
+        MakeUncancelable(open.Screen);
+        var locked = open with { Locked = true };
+        _open = locked;
+        MainFile.Logger.Info($"Soul Link locked the Back button on {open.Table}: a teammate shares this pick.");
+        return locked;
     }
 
     /// <summary>
@@ -740,6 +768,7 @@ internal static class DeckChoices
     /// <param name="Sending">A pick on its way to the host.</param>
     /// <param name="Sent">The pick the host took as the player's vote or choice.</param>
     /// <param name="Marked">On "choose N" screens, the selection last shared with the host.</param>
+    /// <param name="Locked">Whether the screen's Back button is locked, so the player can't back out of the pick.</param>
     private sealed record OpenScreen(
         NCardGridSelectionScreen Screen,
         string Table,
@@ -752,7 +781,8 @@ internal static class DeckChoices
         ulong? HoldStarted = null,
         IReadOnlyList<CardModel>? Sending = null,
         IReadOnlyList<CardModel>? Sent = null,
-        IReadOnlyList<CardModel>? Marked = null)
+        IReadOnlyList<CardModel>? Marked = null,
+        bool Locked = false)
     {
         /// <summary>Whether the screen shares the selection before it's confirmed: "choose N" screens.</summary>
         public bool SharesSelection => PickCount > 1;
